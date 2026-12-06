@@ -326,7 +326,7 @@ function updateHero(y) {
 
     // The bottle lifts and leaves the top of the screen before the window opens where it stood, so the hero
     // bottle never sits inside the orchard. The film then tells the story of a new bottle being filled.
-    const lift = range(y, exitEnd * .6, exitEnd * 1.08);
+    const lift = range(y, exitEnd * .68, exitEnd * 1.12);
     const e = lift < .5 ? 2 * lift * lift : 1 - (-2 * lift + 2) ** 2 / 2;
     const rise = e * (bottleHome.y + heroBottle.offsetHeight * .62);
     heroBottle.style.transform = lift ? `translate(${e * vw * .04}px,${-rise}px) rotate(${e * 7}deg)` : '';
