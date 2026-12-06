@@ -1,0 +1,12 @@
+# Only the website source, its build script and the project notes are tracked.
+# Blender scenes, renders, older prototypes and the theme ZIP stay local (multi-GB).
+/*
+!/.gitignore
+!/.github/
+!/fresh-pom-live/
+!/tools/
+!/design.md
+!/Fresh Pom Rebuild Brief.md
+!/README.md
+/fresh-pom-live/assets/orchard-pour.mp4
+/dist/

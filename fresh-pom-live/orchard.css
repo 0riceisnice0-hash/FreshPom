@@ -1,0 +1,82 @@
+/* Orchard scroll sequence. Owned by the orchard work stream. */
+
+/* The film's last studio frame is pure white (sampled from frame 1091), so the next section can continue from it. */
+:root{--after-orchard:#ffffff}
+
+.orchard{
+    --beat-cream:var(--cream,#fff3dc);
+    --beat-ruby:var(--ruby-deep,#6d0726);
+    position:relative;background:var(--after-orchard);
+}
+
+/* Type, shared by the static and the live sequence. Set like the hero wordmark: cream letters with a crisp
+   deep-ruby keyline and a solid offset shadow, so they hold against sky, foliage and sand without a panel. */
+.beat-title{
+    font-size:clamp(46px,5.1vw,98px);line-height:.98;font-weight:800;letter-spacing:-.02em;
+    color:var(--beat-cream);text-wrap:balance;
+    text-shadow:
+        .025em 0 0 var(--beat-ruby),-.025em 0 0 var(--beat-ruby),0 .025em 0 var(--beat-ruby),0 -.025em 0 var(--beat-ruby),
+        .018em .018em 0 var(--beat-ruby),-.018em .018em 0 var(--beat-ruby),.018em -.018em 0 var(--beat-ruby),-.018em -.018em 0 var(--beat-ruby),
+        0 .075em 0 var(--beat-ruby),.02em .075em 0 var(--beat-ruby),-.02em .075em 0 var(--beat-ruby);
+}
+.beat-text{
+    margin-top:.75em;max-width:26ch;font-size:clamp(24px,1.95vw,36px);line-height:1.22;font-weight:760;letter-spacing:0;
+    color:var(--beat-cream);text-wrap:pretty;
+    text-shadow:
+        2px 0 0 var(--beat-ruby),-2px 0 0 var(--beat-ruby),0 2px 0 var(--beat-ruby),0 -2px 0 var(--beat-ruby),
+        1.5px 1.5px 0 var(--beat-ruby),-1.5px 1.5px 0 var(--beat-ruby),1.5px -1.5px 0 var(--beat-ruby),-1.5px -1.5px 0 var(--beat-ruby),0 4px 0 var(--beat-ruby);
+}
+.beat-wide .beat-title{font-size:clamp(52px,6.4vw,124px)}
+.beat-title br{display:none}
+.is-live .beat-title br{display:inline}
+.beat[data-align^="right"] .beat-copy{text-align:right}
+.beat[data-align^="right"] .beat-text{margin-left:auto}
+.beat[data-align^="center"] .beat-copy{text-align:center}
+.beat[data-align^="center"] .beat-text{margin-inline:auto}
+/* The mask leaves room for the keyline and offset shadow so they are never trimmed. */
+.beat-word{display:inline-block;overflow:clip;padding:.08em .06em .16em;margin:-.08em -.06em -.16em;vertical-align:top}
+.beat-word > span{display:inline-block}
+
+/* Static sequence: no script or reduced motion. Each beat sits on its own still from the film. */
+.orchard:not(.is-live) .orchard-film{display:none}
+.orchard:not(.is-live) .beat{position:relative;aspect-ratio:16 / 9;overflow:clip;background:#6fb7df}
+.orchard:not(.is-live) .beat-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.orchard:not(.is-live) .beat-copy{
+    position:absolute;z-index:1;width:min(40%,620px);
+    left:clamp(40px,calc(var(--ax) * 100%),calc(100% - 40px));top:clamp(40px,calc(var(--ay) * 100%),calc(100% - 40px));
+}
+.orchard:not(.is-live) .beat-wide .beat-copy{width:min(76%,1150px)}
+.orchard:not(.is-live) .beat[data-align^="right"] .beat-copy{translate:-100% 0}
+.orchard:not(.is-live) .beat[data-align^="center"] .beat-copy{translate:-50% 0}
+.orchard:not(.is-live) .beat[data-align$="bottom"] .beat-copy{translate:var(--tx,0) -100%}
+.orchard:not(.is-live) .beat[data-align$="center"] .beat-copy{translate:var(--tx,0) -50%}
+.orchard:not(.is-live) .beat[data-align^="right"]{--tx:-100%}
+.orchard:not(.is-live) .beat[data-align^="center"]{--tx:-50%}
+
+/* Live sequence: a pinned full-bleed canvas the visitor scrubs with scroll. */
+.orchard.is-live{height:calc((var(--orchard-travel,5.5) + 1) * 100svh)}
+.is-live .orchard-stage{position:sticky;top:0;height:100svh;overflow:clip;isolation:isolate}
+.is-live .orchard-film{
+    position:absolute;inset:0;transform-origin:50% 42%;
+    /* The opening frame's sky and sand, so nothing flashes before the first frame decodes. */
+    background:linear-gradient(#6db6df 0 52%,#e9b98a 52% 62%,#79b9df 62% 72%,#f4d58e 72%);
+}
+.is-live .orchard-film canvas{display:block;width:100%;height:100%}
+.is-live .orchard-beats{position:absolute;inset:0;pointer-events:none}
+.is-live .beat{position:absolute;top:0;left:0;width:min(36vw,640px)}
+.is-live .beat-broad{width:min(56vw,980px)}
+.is-live .beat-wide{width:min(74vw,1180px)}
+.is-live .beat-still{display:none}
+
+/* Beat transitions. orchard.js sets data-state to before, on or after from the film frame; the move itself is
+   timed, so a beat is never left half way through its reveal when scrolling stops. Hidden beats stay in the
+   accessibility tree. */
+.is-live .beat-word > span{
+    transform:translate3d(0,145%,0) rotate(3deg);transform-origin:0 100%;
+    transition:transform .62s var(--ease-out,cubic-bezier(.22,.8,.26,1)) calc(var(--i,0) * 55ms);
+}
+.is-live .beat[data-state="after"] .beat-word > span{transform:translate3d(0,-145%,0);transition-duration:.48s;transition-delay:calc(var(--i,0) * 35ms)}
+.is-live .beat[data-state="on"] .beat-word > span{transform:none}
+.is-live .beat-text{opacity:0;transform:translate3d(0,18px,0);transition:opacity .4s ease,transform .5s var(--ease-out,cubic-bezier(.22,.8,.26,1))}
+.is-live .beat[data-state="after"] .beat-text{transform:translate3d(0,-12px,0);transition-duration:.3s}
+.is-live .beat[data-state="on"] .beat-text{opacity:1;transform:none;transition-delay:.22s}
