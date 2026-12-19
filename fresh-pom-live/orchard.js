@@ -97,6 +97,7 @@ function start() {
     let renderer = reviewFilm ? 'film' : 'pending';
     let opening;
     let openingPromise;
+    let openingModule;
 
     /* ------------------------------------------------------------ Beats */
     const beats = [...root.querySelectorAll('.beat')].map((element) => {
@@ -148,31 +149,31 @@ function start() {
     const bitmaps = new Map();
     const decoding = new Set();
     let fetching = 0;
-    let fullLoad = false;
     let loaded = 0;
 
     // Coarse to fine: the opening, the ending and a sparse spread first so the film scrubs immediately.
     const order = [];
     const seen = new Uint8Array(FRAMES);
     const queue = (i) => { if (i >= 0 && i < FRAMES && !seen[i]) { seen[i] = 1; order.push(i); } };
-    for (let i = 0; i <= 12; i++) queue(i);
+    for (let i = 0; i <= 4; i++) queue(i);
     queue(LAST);
-    for (const step of [64, 32, 16, THUMB_STEP, 4, 2, 1]) for (let i = 0; i < FRAMES; i += step) queue(i);
+    for (let i = 0; i < FRAMES; i += 32) queue(i);
     let orderIndex = 0;
 
     function nextFetch() {
-        if (active) {
-            // Dense frames around the playhead, reaching further in the direction of travel.
+        if (active && scrollY >= sceneTop) {
             const centre = Math.round(displayed);
-            for (let k = 0; k < 72; k++) {
-                const i = centre + (k < 60 ? direction * k : -direction * (k - 59));
-                if (i >= 0 && i < FRAMES && !requested[i]) return i;
+            const ahead = wanted().find((i) => !requested[i]);
+            if (ahead !== undefined) return ahead;
+            for (let distance = 1; distance <= 22; distance++) {
+                const next = centre + direction * distance;
+                const previous = centre - direction * distance;
+                if (next >= 0 && next < FRAMES && !requested[next]) return next;
+                if (distance <= 7 && previous >= 0 && previous < FRAMES && !requested[previous]) return previous;
             }
         }
         while (orderIndex < order.length) {
-            const i = order[orderIndex];
-            if (!fullLoad && i % THUMB_STEP && i > 12 && i !== LAST) return -1;
-            orderIndex++;
+            const i = order[orderIndex++];
             if (!requested[i]) return i;
         }
         return -1;
@@ -182,7 +183,7 @@ function start() {
         if (renderer !== 'film' || !live) return;
         while (fetching < FETCHES) {
             // Before the page has loaded, only the opening frames and the last one (a few small files) are fetched.
-            const i = started ? nextFetch() : order.slice(0, 14).find((k) => !requested[k]) ?? -1;
+            const i = started ? nextFetch() : order.slice(0, 6).find((k) => !requested[k]) ?? -1;
             if (i < 0) break;
             requested[i] = 1;
             fetching++;
@@ -272,6 +273,7 @@ function start() {
     /* ------------------------------------------------------------ Drawing */
     let vw = 0;
     let vh = 0;
+    let sceneTop = 0;
     let dpr = 1;
     let rect = { x: 0, y: 0, w: 0, h: 0 };
     let drawn = -1;
@@ -334,24 +336,34 @@ function start() {
     }
 
     function resize() {
-        vw = stage.clientWidth;
-        vh = stage.clientHeight;
-        dpr = Math.min(devicePixelRatio || 1, 2);
-        canvas.width = Math.round(vw * dpr);
-        canvas.height = Math.round(vh * dpr);
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+        const width = stage.clientWidth;
+        const height = stage.clientHeight;
+        const ratio = Math.min(devicePixelRatio || 1, 2);
+        sceneTop = root.getBoundingClientRect().top + scrollY;
+        const newSize = width !== vw || height !== vh || ratio !== dpr;
+        vw = width;
+        vh = height;
+        dpr = ratio;
         rect = { x: 0, y: 0, w: 0, h: 0 };
         for (const beat of beats) {
             beat.w = beat.element.offsetWidth;
             beat.h = beat.element.offsetHeight;
         }
         needsDraw = true;
-        if (renderer === 'film') draw(Math.round(displayed));
+        if (renderer === 'film') {
+            if (newSize || canvas.width === 300) {
+                canvas.width = Math.round(vw * dpr);
+                canvas.height = Math.round(vh * dpr);
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+            }
+            draw(Math.round(displayed));
+        }
         if (renderer === 'opening') {
             rect = { x: 0, y: 0, w: vw, h: vh };
             try {
                 opening.resize();
+                lastOpeningTime = -1;
             } catch {
                 useFilm();
                 return;
@@ -409,6 +421,7 @@ function start() {
     let active = false;
     let running = 0;
     let lastTime = 0;
+    let lastOpeningTime = -1;
     const log = debug ? [] : null;
     const decodeTimes = [];
 
@@ -417,14 +430,16 @@ function start() {
     }
 
     function scrollScreens() {
-        return clamp(-root.getBoundingClientRect().top / Math.max(1, vh), 0, travel);
+        return clamp((scrollY - sceneTop) / Math.max(1, vh), 0, travel);
     }
 
     function renderOpening() {
         const screens = scrollScreens();
         const seconds = screens >= OPENING_SETTLED ? opening.end : Math.min(openingAt(screens), opening.end);
+        if (seconds === lastOpeningTime) return;
         try {
             opening.render(seconds);
+            lastOpeningTime = seconds;
             root.dataset.seconds = seconds.toFixed(3);
             root.classList.add('has-opening-frame');
             updateBeats(seconds);
@@ -434,10 +449,13 @@ function start() {
     }
 
     function useFilm() {
+        if (renderer === 'film') return;
         renderer = 'film';
         root.dataset.renderer = renderer;
         root.classList.remove('has-opening-frame');
         delete root.dataset.seconds;
+        try { opening?.dispose?.(); } catch { /* The lost context is already being replaced. */ }
+        opening = undefined;
         for (const beat of beats) beat.element.dataset.align = beat.align.join(' ');
         if (!live) return;
         target = displayed = previous = readTarget();
@@ -448,21 +466,46 @@ function start() {
 
     const heroViewer = document.querySelector('.hero [data-live-product]');
     let heroPainted = !heroViewer || heroViewer.dataset.renderState === 'ready';
-    const approaching = () => {
-        const box = root.getBoundingClientRect();
-        return scrollY > Math.min(120, innerHeight * .14) && box.top < innerHeight && box.bottom > 0;
-    };
+    let warmTimer;
+
+    function getOpeningModule() {
+        openingModule ??= import('./intro.js');
+        return openingModule;
+    }
+
+    function warmOpeningNetwork() {
+        if (warmTimer || reviewFilm) return;
+        warmTimer = setTimeout(() => {
+            const preload = () => {
+                if (!live || !active || openingPromise || renderer !== 'pending') return;
+                getOpeningModule().catch(useFilm);
+                const hint = document.createElement('link');
+                hint.rel = 'preload';
+                hint.as = 'fetch';
+                hint.crossOrigin = 'anonymous';
+                hint.fetchPriority = 'low';
+                hint.href = new URL('./assets/product.glb', import.meta.url).href;
+                document.head.append(hint);
+            };
+            if (window.requestIdleCallback) requestIdleCallback(preload, { timeout: 500 });
+            else preload();
+        }, 650);
+    }
 
     function prepareOpening() {
-        if (openingPromise || renderer !== 'pending' || !live) return;
-        // The sticky scenes overlap in layout. Wait for the hero's first live frame, or for actual scroll intent.
-        if (!heroPainted && !approaching()) return;
-        openingPromise = import('./intro.js')
+        if (openingPromise || renderer !== 'pending' || !live || !active) return;
+        // The scene overlaps the hero in layout. Only warm its second renderer when the visitor approaches the reveal.
+        const lead = vh * (heroPainted ? .47 : .12);
+        if (scrollY < Math.max(1, sceneTop - lead) || scrollY > sceneTop + (travel + 1) * vh) return;
+        openingPromise = getOpeningModule()
             .then(({ mountOpening }) => mountOpening(openingCanvas, { iris: false }))
             .then((player) => {
                 if (!player || !Number.isFinite(player.end) || player.end <= 0) throw new Error('Opening timeline is unavailable');
+                if (renderer !== 'pending') {
+                    player.dispose?.();
+                    return;
+                }
                 opening = player;
-                if (renderer !== 'pending') return;
                 renderer = 'opening';
                 root.dataset.renderer = renderer;
                 for (const beat of beats) beat.element.dataset.align = beat.liveAlign.join(' ');
@@ -478,10 +521,13 @@ function start() {
             // Give the new hero frame a paint before creating a second WebGL renderer.
             requestAnimationFrame(() => requestAnimationFrame(() => {
                 heroPainted = true;
+                warmOpeningNetwork();
                 if (active) prepareOpening();
             }));
         });
         firstPaint.observe(heroViewer, { attributes: true, attributeFilter: ['data-render-state'] });
+    } else {
+        warmOpeningNetwork();
     }
 
     openingCanvas.addEventListener('webglcontextlost', useFilm);
@@ -512,7 +558,7 @@ function start() {
         previous = displayed;
         const frame = Math.round(displayed);
         // A short, deliberate zoom-out while the hero's reveal mask opens on the orchard.
-        const settle = 1 - inOut(range(-root.getBoundingClientRect().top / vh, 0, .55));
+        const settle = 1 - inOut(range(scrollScreens(), 0, .55));
         film.style.transform = settle > 0 ? `scale(${(1 + settle * .08).toFixed(4)})` : '';
         draw(frame);
         updateBeats(displayed);
@@ -520,8 +566,7 @@ function start() {
         pump();
         root.dataset.target = Math.round(target);
         if (log) log.push([Math.round(now), +target.toFixed(2), +displayed.toFixed(2), drawn, drawnKind === 'full' ? 1 : 0, +(performance.now() - now).toFixed(2)]);
-        const settled = displayed === target && drawn === frame && drawnKind === 'full';
-        if (active || !settled) wake();
+        if (displayed !== target) wake();
         else lastTime = 0;
     }
 
@@ -559,7 +604,6 @@ function start() {
     new IntersectionObserver(([entry]) => {
         active = entry.isIntersecting;
         if (active) {
-            fullLoad = true;
             prepareOpening();
             pump();
         } else {
@@ -578,6 +622,11 @@ function start() {
     else addEventListener('load', whenIdle, { once: true });
 
     new ResizeObserver(() => { if (live) { resize(); wake(); } }).observe(stage);
+    const precedingHero = document.querySelector('[data-hero-run]');
+    if (precedingHero) new ResizeObserver(() => {
+        sceneTop = root.getBoundingClientRect().top + scrollY;
+        wake();
+    }).observe(precedingHero);
     document.fonts?.ready.then(() => { if (live) resize(); });
     addEventListener('scroll', () => {
         if (active && renderer === 'pending') prepareOpening();
@@ -597,7 +646,7 @@ function start() {
                 let lo = 0;
                 let hi = length;
                 for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (curve(mid) < time) lo = mid; else hi = mid; }
-                return root.getBoundingClientRect().top + scrollY + hi * vh * travel / length;
+                return sceneTop + hi * vh * travel / length;
             },
             state: () => ({ renderer, seconds: Number(root.dataset.seconds), target, displayed, drawn, drawnKind, loaded, cached: bitmaps.size, thumbs: thumbs.filter(Boolean).length }),
         };

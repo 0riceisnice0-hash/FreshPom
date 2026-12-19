@@ -304,7 +304,7 @@ function mountProduct(root) {
     }
 
     function wake() {
-        if (renderer && visible && !contextLost && !frame) frame = requestAnimationFrame(tick);
+        if (renderer && camera && visible && !contextLost && !frame) frame = requestAnimationFrame(tick);
     }
 
     function resize() {
@@ -491,8 +491,9 @@ function mountProduct(root) {
             scene.add(pivot, shadow, key, fill);
             // Per-material env maps (rather than scene.environment) so each surface keeps its own intensity.
             useEnvironment();
-            camera = new PerspectiveCamera(framing.fov, 1, .03, height * 20);
-            renderer.compile(scene, camera);
+            const view = new PerspectiveCamera(framing.fov, 1, .03, height * 20);
+            await renderer.compileAsync(scene, view);
+            camera = view;
             wake();
         } catch (error) {
             console.warn('Fresh Pom live bottle unavailable:', error);

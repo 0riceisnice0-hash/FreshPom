@@ -204,6 +204,7 @@ const hero = document.querySelector('[data-hero]');
 const heroGround = document.querySelector('[data-hero-ground]');
 const heroRing = document.querySelector('[data-hero-ring]');
 const heroBottle = document.querySelector('[data-hero-bottle]');
+const firstSection = document.querySelector('[data-scene]');
 const heroSlots = [...heroType.querySelectorAll('.wm-slot')];
 const heroExits = [...hero.querySelectorAll('[data-exit]')];
 const fruitPaths = {
@@ -220,11 +221,14 @@ let vw = innerWidth;
 let vh = innerHeight;
 let heroTravel = 0;
 let heroOverlap = 0;
+let heroFontSize = 0;
+let firstSectionTop = 0;
 let revealCentre = { x: 0, y: 0, r: 1 };
 let bottleBounds = { left: 0, top: 0 };
 let lastY = -1;
 let lastDirectionY = 0;
 let dirty = true;
+let scheduledFrame = 0;
 const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
 const pieces = { lines: [], rises: [], masks: [], floats: [] };
 
@@ -239,6 +243,8 @@ function measure() {
         heroTravel = heroRun.offsetHeight - vh;
         heroOverlap = -parseFloat(getComputedStyle(heroRun).marginBottom) - vh;
     }
+    heroFontSize = parseFloat(getComputedStyle(heroType).fontSize);
+    firstSectionTop = pageTop(firstSection);
     const bottle = heroBottle.getBoundingClientRect();
     const heroBox = hero.getBoundingClientRect();
     bottleBounds = { left: bottle.left - heroBox.left, top: bottle.top - heroBox.top };
@@ -267,10 +273,12 @@ function measure() {
     });
     placeMarker();
     dirty = true;
+    wake();
 }
 
 function updateHeader(y) {
-    if (shop.classList.contains('is-open') || header.querySelector(':focus-visible')) {
+    const focused = document.activeElement;
+    if (shop.classList.contains('is-open') || (header.contains(focused) && focused.matches(':focus-visible'))) {
         header.dataset.state = y < 30 ? 'top' : 'solid';
         return;
     }
@@ -288,12 +296,11 @@ function updateHeader(y) {
 
 function updateHero(y) {
     if (!heroTravel) return;
-    // Act one (0 to exitEnd): the letters, copy and fruit leave and the bottle lifts out of the top of the screen.
+    // Act one (0 to exitEnd): the letters, copy and fruit leave while the bottle holds its position.
     // Act two (exitEnd to heroTravel): the orchard is pinned underneath and a window opens from where the bottle stood.
     const exitEnd = heroTravel - heroOverlap;
     const p = clamp(y / exitEnd);
     const reveal = range(y, exitEnd, heroTravel);
-    const size = parseFloat(getComputedStyle(heroType).fontSize);
     hero.classList.toggle('is-leaving', p > .015);
 
     heroSlots.forEach((slot, index) => {
@@ -305,7 +312,7 @@ function updateHero(y) {
             slot.style.opacity = '';
             return;
         }
-        slot.style.transform = `translate(${o.x * 1.25 * size * e}px,${o.y * 1.25 * size * e}px) rotate(${o.r * 1.2 * e}deg) scale(${mix(1, o.s, e)})`;
+        slot.style.transform = `translate(${o.x * 1.25 * heroFontSize * e}px,${o.y * 1.25 * heroFontSize * e}px) rotate(${o.r * 1.2 * e}deg) scale(${mix(1, o.s, e)})`;
         slot.style.opacity = String(1 - smooth(range(local, .3 + o.s * .1, .74 + o.s * .1)));
     });
     for (const element of heroExits) {
@@ -316,10 +323,9 @@ function updateHero(y) {
         element.style.opacity = local ? String(1 - e) : '';
         if (order === 4) element.inert = local >= 1;
     }
-    for (const { element, img, path } of fruits) {
+    for (const { element, path } of fruits) {
         const e = inOut(range(p, .02, .9));
         element.style.transform = e ? `translate(${path.x * vw * e}px,${path.y * vh * e}px) rotate(${path.r * e}deg) scale(${mix(1, path.s, e)})` : '';
-        img.style.translate = `${pointer.x * path.depth}px ${pointer.y * path.depth * .7}px`;
     }
 
     heroBottle.inert = p > .015;
@@ -373,18 +379,29 @@ function updateSections(y) {
 }
 
 function frame() {
+    scheduledFrame = 0;
     const y = window.freshPomLenis ? window.freshPomLenis.animatedScroll : scrollY;
-    pointer.x = mix(pointer.x, pointer.tx, .08);
-    pointer.y = mix(pointer.y, pointer.ty, .08);
-    const pointerMoving = Math.abs(pointer.x - pointer.tx) > .001 || Math.abs(pointer.y - pointer.ty) > .001;
-    if (dirty || y !== lastY || pointerMoving) {
+    const heroVisible = y < heroTravel;
+    const pointerMoving = heroVisible && (Math.abs(pointer.x - pointer.tx) > .001 || Math.abs(pointer.y - pointer.ty) > .001);
+    if (pointerMoving) {
+        pointer.x = mix(pointer.x, pointer.tx, .08);
+        pointer.y = mix(pointer.y, pointer.ty, .08);
+        for (const { img, path } of fruits) {
+            img.style.translate = `${pointer.x * path.depth}px ${pointer.y * path.depth * .7}px`;
+        }
+    }
+    if (dirty || y !== lastY) {
         updateHeader(y);
-        if (y < heroTravel + vh || dirty) updateHero(y);
-        updateSections(y);
+        if (heroVisible || lastY < heroTravel || dirty) updateHero(y);
+        if (dirty || Math.max(y, lastY) + vh >= firstSectionTop) updateSections(y);
         lastY = y;
         dirty = false;
     }
-    requestAnimationFrame(frame);
+    if (pointerMoving) wake();
+}
+
+function wake() {
+    if (!scheduledFrame) scheduledFrame = requestAnimationFrame(frame);
 }
 
 if (reduced) {
@@ -396,17 +413,18 @@ if (reduced) {
     onScroll();
 } else {
     heroRun.classList.add('is-linked');
+    addEventListener('scroll', wake, { passive: true });
     addEventListener('pointermove', (event) => {
-        if (event.pointerType === 'touch') return;
+        if (event.pointerType === 'touch' || scrollY >= heroTravel) return;
         pointer.tx = (event.clientX / vw - .5) * 2;
         pointer.ty = (event.clientY / vh - .5) * 2;
+        wake();
     }, { passive: true });
     measure();
     new ResizeObserver(() => measure()).observe(document.body);
     addEventListener('resize', measure);
     addEventListener('load', measure);
     document.fonts.ready.then(measure);
-    requestAnimationFrame(frame);
 }
 
 // A deep link (for example /#find) jumps before the linked hero adds its scroll room, so jump again once laid out.

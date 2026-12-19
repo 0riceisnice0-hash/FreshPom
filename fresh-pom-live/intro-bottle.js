@@ -46,6 +46,7 @@ export async function createOpeningBottle() {
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = NeutralToneMapping;
     renderer.localClippingEnabled = true;
+    let environment;
 
     try {
         const address = new URL('./assets/product.glb', import.meta.url);
@@ -56,7 +57,8 @@ export async function createOpeningBottle() {
         if (!cap || !liquid) throw new Error('The bottle model is missing its cap or juice mesh.');
         const scene = new Scene();
         scene.add(model);
-        scene.environment = buildStudio(renderer, productLighting).texture;
+        environment = buildStudio(renderer, productLighting);
+        scene.environment = environment.texture;
 
         const glass = glassMaterial();
         glass.roughness = .15;
@@ -140,6 +142,8 @@ export async function createOpeningBottle() {
             originX = (w - width) / 2;
             renderer.setPixelRatio(dpr);
             renderer.setSize(width, h, false);
+            canvas.style.left = `${originX}px`;
+            canvas.style.width = `${width}px`;
             camera.left = -width / 2;
             camera.right = width / 2;
             camera.top = h / 2;
@@ -181,20 +185,26 @@ export async function createOpeningBottle() {
             return project(0, neckTop, .024);
         }
 
+        await renderer.compileAsync(scene, camera);
         return {
-            resize, pose,
+            canvas, resize, pose,
             insidePoint(depth, angle, spread) {
                 const y = mix(neckTop, bottom + .025, depth);
                 const radius = radiusAt(clamp((y - bottom) / (top - bottom))) * .82 * spread;
                 return project(Math.cos(angle) * radius, y, Math.sin(angle) * radius + .024);
             },
-            draw(context) {
+            draw() {
                 if (renderer.getContext().isContextLost()) throw new Error('The bottle renderer lost its WebGL context.');
                 renderer.render(scene, camera);
-                context.drawImage(canvas, originX, 0, width, height);
+            },
+            dispose() {
+                environment.dispose();
+                renderer.dispose();
+                canvas.remove();
             },
         };
     } catch (error) {
+        environment?.dispose();
         renderer.dispose();
         throw error;
     }

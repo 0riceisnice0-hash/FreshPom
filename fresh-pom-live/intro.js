@@ -13,7 +13,7 @@ export async function mountOpening(canvas, { iris = true } = {}) {
   const css = getComputedStyle(document.documentElement);
   const RUBY = css.getPropertyValue('--ruby').trim() || '#8e0b26';
   const STAGE = '#f6b9d5';
-  const bottle = await createOpeningBottle();
+  const bottleLoading = createOpeningBottle();
 
   // ---------- timeline (seconds) ----------
   const T = {
@@ -44,17 +44,39 @@ export async function mountOpening(canvas, { iris = true } = {}) {
   const between = (a, b) => a + rand() * (b - a);
 
   // ---------- images ----------
-  const load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  function load(src, minSize) {
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        const scale = minSize / Math.max(image.naturalWidth, image.naturalHeight);
+        const sprite = document.createElement('canvas');
+        sprite.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        sprite.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        sprite.getContext('2d').drawImage(image, 0, 0, sprite.width, sprite.height);
+        resolve(sprite);
+      };
+      image.onerror = () => resolve(null);
+      image.src = src;
+    });
+  }
 
   const BOTTLE_ASPECT = 404 / 1200;
+  const frontCanvas = document.createElement('canvas');
+  const frontCtx = frontCanvas.getContext('2d');
+  let bottle;
 
   // ---------- stage size ----------
   let W = 0, H = 0, S = 0, dpr = 1;
   function resize() {
-    dpr = Math.min(2, devicePixelRatio || 1);
-    W = canvas.clientWidth; H = canvas.clientHeight; S = Math.min(W, H);
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    if (width === W && height === H && ratio === dpr) return;
+    W = width; H = height; dpr = ratio; S = Math.min(W, H);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
+    frontCanvas.width = canvas.width;
+    frontCanvas.height = canvas.height;
+    frontCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     bottle.resize(W, H, dpr);
   }
 
@@ -358,18 +380,24 @@ export async function mountOpening(canvas, { iris = true } = {}) {
         t,
       );
     }
-    const front = [];
+    // The browser composites the 3D bottle between the two illustration layers.
+    // Copying WebGL into a 2D canvas here would synchronise the GPU on every scroll frame.
+    const display = b.visible ? 'block' : 'none';
+    if (bottle.canvas.style.display !== display) {
+      bottle.canvas.style.display = display;
+      frontCanvas.style.display = display;
+    }
+    if (b.visible) frontCtx.clearRect(0, 0, W, H);
     for (const a of arils) {
       const state = arilState(a, t, b);
       if (!state || state.alpha <= 0) continue;
       if (state.inside || (b.visible && state.scale < .95 && state.y < b.y + b.bh)) {
         drawAril(ctx, a, state, t);
       } else {
-        front.push([a, state]);
+        drawAril(b.visible ? frontCtx : ctx, a, state, t);
       }
     }
-    if (b.visible) bottle.draw(ctx);
-    for (const [a, state] of front) drawAril(ctx, a, state, t);
+    if (b.visible) bottle.draw();
     if (iris) drawIris(t);
   }
 
@@ -380,14 +408,30 @@ export async function mountOpening(canvas, { iris = true } = {}) {
     leaf: art + 'leaf.svg',
     flower: art + 'flower.svg',
   };
-  const [assets, sprites] = await Promise.all([
-    Promise.all(Object.entries(artwork).map(async ([name, src]) => [name, await load(src)])),
-    Promise.all(Array.from({ length: 8 }, (_, i) => load(art + 'aril-' + (i + 1) + '.svg'))),
+  const [model, assets, sprites] = await Promise.all([
+    bottleLoading,
+    Promise.all(Object.entries(artwork).map(async ([name, src]) => [name, await load(src, 768)])),
+    Promise.all(Array.from({ length: 8 }, (_, i) => load(art + 'aril-' + (i + 1) + '.svg', 128))),
   ]);
+  bottle = model;
+  const style = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+  for (const layer of [bottle.canvas, frontCanvas]) {
+    layer.className = canvas.className;
+    layer.style.cssText = style;
+    layer.setAttribute('aria-hidden', 'true');
+  }
+  bottle.canvas.addEventListener('webglcontextlost', () => canvas.dispatchEvent(new Event('openingerror')));
+  canvas.after(bottle.canvas, frontCanvas);
   img = { ...Object.fromEntries(assets), arils: sprites };
   resize();
   build();
-  return { render, resize, end: T.end };
+  return {
+    render, resize, end: T.end,
+    dispose() {
+      bottle.dispose();
+      frontCanvas.remove();
+    },
+  };
 }
 
 async function runPreview(canvas) {
@@ -427,6 +471,7 @@ async function runPreview(canvas) {
       sequence.render(time);
     } catch (error) {
       release();
+      sequence.dispose();
       canvas.hidden = true;
       return;
     }
