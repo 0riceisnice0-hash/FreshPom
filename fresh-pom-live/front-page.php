@@ -36,7 +36,20 @@ $wordmark = static function (array $words, string $class = '') {
     <meta name="description" content="Fresh Pom is 100% cold-pressed pomegranate juice in 250 ml, 500 ml and 1 litre bottles. Order on Uber Eats or visit us in Kilburn, Birmingham or Southall.">
     <meta name="theme-color" content="#a90a39">
     <title>Fresh Pom · Cold-pressed pomegranate juice</title>
-    <script>document.documentElement.classList.add('js');</script>
+    <script>
+        (() => {
+            const page = document.documentElement;
+            page.classList.add('js');
+            if (location.hash && location.hash !== '#top') return;
+            page.classList.add('startup-pending');
+            const finish = () => dispatchEvent(new Event('freshpom:startup-ready'));
+            const deadline = setTimeout(finish, 6000);
+            addEventListener('freshpom:startup-ready', () => {
+                clearTimeout(deadline);
+                page.classList.remove('startup-pending');
+            }, { once: true });
+        })();
+    </script>
     <link rel="icon" href="<?= $asset('assets/favicon.png') ?>" type="image/png" sizes="64x64">
     <link rel="apple-touch-icon" href="<?= $asset('assets/apple-touch-icon.png') ?>">
     <link rel="preload" href="<?= $asset('assets/bricolage.woff2') ?>" as="font" type="font/woff2" crossorigin>
@@ -47,6 +60,10 @@ $wordmark = static function (array $words, string $class = '') {
     <?php if (function_exists('wp_head')) wp_head(); ?>
 </head>
 <body>
+<div class="startup-loader" data-startup-loader role="status" aria-atomic="true">
+    <img src="<?= $asset('assets/label-world.webp') ?>" width="525" height="580" alt="">
+    <p>loading screen cos its laggy without, will optimise</p>
+</div>
 <?php if (function_exists('wp_body_open')) wp_body_open(); ?>
 <a class="skip" href="#main">Skip to content</a>
 
@@ -306,6 +323,35 @@ $wordmark = static function (array $words, string $class = '') {
     <p class="footer-word" data-wordmark><?= $wordmark(['FRESH', 'POM'], 'wordmark-footer') ?><span class="visually-hidden">Fresh Pom</span></p>
     <p class="footer-small">Prices are from the Fresh Pom catalogue and may differ on delivery apps. © Fresh Pom 2026</p>
 </footer>
+<script>
+    (() => {
+        if (!document.documentElement.classList.contains('startup-pending')) return;
+        const product = document.querySelector('.hero [data-live-product]');
+        const poster = product.querySelector('[data-product-poster]');
+        const background = [...document.querySelectorAll('body > :is(.skip, header, main, footer):not([inert])')];
+        for (const element of background) element.inert = true;
+        const finish = () => dispatchEvent(new Event('freshpom:startup-ready'));
+        const check = () => {
+            const state = product.dataset.renderState;
+            if (state === 'ready' || (state === 'fallback' && poster.complete) || scrollY > innerHeight * .55) finish();
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(product, { attributes: true, attributeFilter: ['data-render-state'] });
+        poster.addEventListener('load', check);
+        poster.addEventListener('error', check);
+        addEventListener('scroll', check, { passive: true });
+        addEventListener('pagehide', finish, { once: true });
+        addEventListener('freshpom:startup-ready', () => {
+            for (const element of background) element.inert = false;
+            observer.disconnect();
+            poster.removeEventListener('load', check);
+            poster.removeEventListener('error', check);
+            removeEventListener('scroll', check);
+            removeEventListener('pagehide', finish);
+        }, { once: true });
+        check();
+    })();
+</script>
 <script type="module" src="<?= $asset('storefront.js') ?>"></script>
 <script type="module" src="<?= $asset('orchard.js') ?>"></script>
 <script type="module" src="<?= $asset('live-product.js') ?>"></script>

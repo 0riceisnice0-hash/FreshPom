@@ -613,7 +613,8 @@ function mountProduct(root) {
         wake();
     });
 
-    fallback();
+    root.dataset.renderState = 'loading';
+    if (reset) reset.disabled = true;
     new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
         if (visible && !loading) {

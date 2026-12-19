@@ -178,9 +178,12 @@ const footerType = document.querySelector('.wordmark-footer');
 if (reduced) {
     wordmarks.forEach((type) => type.classList.add('is-ready'));
 } else {
-    // Start as soon as the display face is ready (it is preloaded), without waiting on anything else.
     const fontReady = document.fonts.load('800 100px Bricolage').catch(() => {});
-    Promise.race([fontReady, new Promise((resolve) => setTimeout(resolve, 450))]).then(() => arrive(heroType));
+    const displayReady = Promise.race([fontReady, new Promise((resolve) => setTimeout(resolve, 450))]);
+    const startupReady = document.documentElement.classList.contains('startup-pending')
+        ? new Promise((resolve) => addEventListener('freshpom:startup-ready', resolve, { once: true }))
+        : Promise.resolve();
+    Promise.all([displayReady, startupReady]).then(() => arrive(heroType));
     new IntersectionObserver((entries, observer) => {
         if (!entries[0].isIntersecting) return;
         observer.disconnect();
