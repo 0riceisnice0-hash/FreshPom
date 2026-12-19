@@ -494,6 +494,7 @@ function start() {
 
     function prepareOpening() {
         if (openingPromise || renderer !== 'pending' || !live || !active) return;
+        if (document.documentElement.classList.contains('startup-pending')) return;
         // The scene overlaps the hero in layout. Only warm its second renderer when the visitor approaches the reveal.
         const lead = vh * (heroPainted ? .47 : .12);
         if (scrollY < Math.max(1, sceneTop - lead) || scrollY > sceneTop + (travel + 1) * vh) return;
@@ -632,6 +633,9 @@ function start() {
         if (active && renderer === 'pending') prepareOpening();
         wake();
     }, { passive: true });
+    addEventListener('freshpom:startup-ready', () => {
+        requestAnimationFrame(() => requestAnimationFrame(prepareOpening));
+    }, { once: true });
     reduced.addEventListener('change', setMode);
     setMode();
     if (live) pump();
