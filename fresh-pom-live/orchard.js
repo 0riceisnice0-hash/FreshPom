@@ -20,6 +20,9 @@ const KNOTS = [
     [0, 0], [.05, 20], [.45, 135], [.95, 190], [1.6, 365], [2.75, 525], [4, 876], [4.55, 960], [5, 1057], [5.28, LAST], [5.5, LAST],
 ];
 const TRAVEL = KNOTS[KNOTS.length - 1][0];
+const OPENING_TRAVEL = 4.35;
+const OPENING_SETTLED = 4.21;
+const openingBase = monotone([[0, 0], [.45, 1.03], [.95, 1.90], [1.45, 2.90], [2.12, 4.25], [2.76, 5.60], [3.48, 7.30], [OPENING_SETTLED, 8.93], [OPENING_TRAVEL, 8.93]]);
 
 // Vertical focus of the cover crop, only noticeable on screens wider than 16:9. It holds the fruit and the
 // aril funnel near the top, then tilts down with the stream to the base of the bottle as the juice lands.
@@ -36,6 +39,15 @@ const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const mix = (a, b, t) => a + (b - a) * t;
 const range = (value, start, end) => clamp((value - start) / (end - start));
 const inOut = (t) => (t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+const smooth = (t) => t * t * (3 - 2 * t);
+
+function openingAt(screens) {
+    const base = openingBase(screens);
+    // The arils feed faster near the end of the pour, then the camera has time for the cap to thread.
+    const feed = smooth(range(base, 5.96, 7.03));
+    const release = 1 - smooth(range(base, 7.5, 8.9));
+    return base + .36 * feed * release;
+}
 
 /* Monotone cubic interpolation (Fritsch and Carlson) so the scroll speed of the film changes smoothly between knots. */
 function monotone(points) {
@@ -74,21 +86,30 @@ if (root) start();
 function start() {
     const stage = root.querySelector('.orchard-stage');
     const film = root.querySelector('.orchard-film');
-    const canvas = film.querySelector('canvas');
+    const canvas = film.querySelector('.orchard-film-frames');
+    const openingCanvas = film.querySelector('.orchard-opening');
     const ctx = canvas.getContext('2d', { alpha: false });
     const path = root.dataset.framePath;
     const url = (i) => `${path}f${String(i).padStart(4, '0')}.avif`;
     const debug = /orchard-debug/.test(location.search);
+    const reviewFilm = new URLSearchParams(location.search).get('orchard') === 'film';
+    const travel = reviewFilm ? TRAVEL : OPENING_TRAVEL;
+    let renderer = reviewFilm ? 'film' : 'pending';
+    let opening;
+    let openingPromise;
 
     /* ------------------------------------------------------------ Beats */
     const beats = [...root.querySelectorAll('.beat')].map((element) => {
         const [a, b, c, d] = element.dataset.frames.split(',').map(Number);
         const [ax, ay] = element.dataset.anchor.split(',').map(Number);
         const [alignX, alignY] = element.dataset.align.split(' ');
+        const openingCues = element.dataset.seconds.split(',').map(Number);
+        const liveAnchor = element.dataset.liveAnchor.split(',').map(Number);
+        const liveAlign = element.dataset.liveAlign.split(' ');
         const title = element.querySelector('.beat-title');
         const words = splitWords(title);
         return {
-            element, a, b, c, d, ax, ay, alignX, alignY, words,
+            element, cues: [a, b, c, d], anchor: [ax, ay], align: [alignX, alignY], openingCues, liveAnchor, liveAlign, words,
             w: 0, h: 0, x: NaN, y: NaN, state: '',
         };
     });
@@ -97,7 +118,8 @@ function start() {
     function splitWords(heading) {
         const words = [];
         const parts = [...heading.childNodes];
-        heading.setAttribute('aria-label', heading.textContent.replace(/\s+/g, ' ').trim());
+        const label = parts.map((node) => node.nodeName === 'BR' ? ' ' : node.textContent).join('');
+        heading.setAttribute('aria-label', label.replace(/\s+/g, ' ').trim());
         heading.textContent = '';
         for (const node of parts) {
             if (node.nodeName === 'BR') { heading.append(node); continue; }
@@ -157,6 +179,7 @@ function start() {
     }
 
     function pump() {
+        if (renderer !== 'film' || !live) return;
         while (fetching < FETCHES) {
             // Before the page has loaded, only the opening frames and the last one (a few small files) are fetched.
             const i = started ? nextFetch() : order.slice(0, 14).find((k) => !requested[k]) ?? -1;
@@ -307,6 +330,7 @@ function start() {
         drawnKind = kind;
         root.dataset.frame = index;
         root.dataset.frameKind = kind;
+        root.classList.add('has-film-frame');
     }
 
     function resize() {
@@ -323,7 +347,16 @@ function start() {
             beat.h = beat.element.offsetHeight;
         }
         needsDraw = true;
-        draw(Math.round(displayed));
+        if (renderer === 'film') draw(Math.round(displayed));
+        if (renderer === 'opening') {
+            rect = { x: 0, y: 0, w: vw, h: vh };
+            try {
+                opening.resize();
+            } catch {
+                useFilm();
+                return;
+            }
+        }
         placeBeats();
     }
 
@@ -333,12 +366,14 @@ function start() {
         const top = Math.max(32, vh * .06);
         const bottom = Math.max(32, vh * .05);
         for (const beat of beats) {
-            let x = rect.x + beat.ax * rect.w;
-            let y = rect.y + beat.ay * rect.h;
-            if (beat.alignX === 'right') x -= beat.w;
-            else if (beat.alignX === 'center') x -= beat.w / 2;
-            if (beat.alignY === 'bottom') y -= beat.h;
-            else if (beat.alignY === 'center') y -= beat.h / 2;
+            const [ax, ay] = renderer === 'opening' ? beat.liveAnchor : beat.anchor;
+            const [alignX, alignY] = renderer === 'opening' ? beat.liveAlign : beat.align;
+            let x = rect.x + ax * rect.w;
+            let y = rect.y + ay * rect.h;
+            if (alignX === 'right') x -= beat.w;
+            else if (alignX === 'center') x -= beat.w / 2;
+            if (alignY === 'bottom') y -= beat.h;
+            else if (alignY === 'center') y -= beat.h / 2;
             x = Math.round(clamp(x, edge, Math.max(edge, vw - edge - beat.w)));
             y = Math.round(clamp(y, top, Math.max(top, vh - bottom - beat.h)));
             if (x !== beat.x || y !== beat.y) {
@@ -353,13 +388,15 @@ function start() {
        state plays as a short timed transition (orchard.css), so wherever scrolling stops, every beat is either
        fully set or fully away, never caught half way through its mask. Words rise in from below going forwards
        and lift away upwards; scrolling back runs the same moves in reverse. */
-    function updateBeats(frame) {
+    function updateBeats(time) {
         for (const beat of beats) {
-            const { a, b, c, d, element } = beat;
-            const state = frame < (a + b) / 2 ? 'before' : frame > (c + d) / 2 ? 'after' : 'on';
+            const [a, b, c, d] = renderer === 'opening' ? beat.openingCues : beat.cues;
+            const state = time < (a + b) / 2 ? 'before' : time > (c + d) / 2 ? 'after' : 'on';
             if (state === beat.state) continue;
+            const skipped = state !== 'on' && beat.state !== 'on';
+            beat.element.toggleAttribute('data-skip-transition', skipped);
             beat.state = state;
-            element.dataset.state = state;
+            beat.element.dataset.state = state;
         }
     }
 
@@ -376,13 +413,91 @@ function start() {
     const decodeTimes = [];
 
     function readTarget() {
-        const top = root.getBoundingClientRect().top;
-        const screens = clamp(-top / Math.max(1, vh), 0, TRAVEL);
-        return frameAt(screens);
+        return frameAt(scrollScreens() * TRAVEL / travel);
+    }
+
+    function scrollScreens() {
+        return clamp(-root.getBoundingClientRect().top / Math.max(1, vh), 0, travel);
+    }
+
+    function renderOpening() {
+        const screens = scrollScreens();
+        const seconds = screens >= OPENING_SETTLED ? opening.end : Math.min(openingAt(screens), opening.end);
+        try {
+            opening.render(seconds);
+            root.dataset.seconds = seconds.toFixed(3);
+            root.classList.add('has-opening-frame');
+            updateBeats(seconds);
+        } catch {
+            useFilm();
+        }
+    }
+
+    function useFilm() {
+        renderer = 'film';
+        root.dataset.renderer = renderer;
+        root.classList.remove('has-opening-frame');
+        delete root.dataset.seconds;
+        for (const beat of beats) beat.element.dataset.align = beat.align.join(' ');
+        if (!live) return;
+        target = displayed = previous = readTarget();
+        resize();
+        pump();
+        wake();
+    }
+
+    const heroViewer = document.querySelector('.hero [data-live-product]');
+    let heroPainted = !heroViewer || heroViewer.dataset.renderState === 'ready';
+    const approaching = () => {
+        const box = root.getBoundingClientRect();
+        return scrollY > Math.min(120, innerHeight * .14) && box.top < innerHeight && box.bottom > 0;
+    };
+
+    function prepareOpening() {
+        if (openingPromise || renderer !== 'pending' || !live) return;
+        // The sticky scenes overlap in layout. Wait for the hero's first live frame, or for actual scroll intent.
+        if (!heroPainted && !approaching()) return;
+        openingPromise = import('./intro.js')
+            .then(({ mountOpening }) => mountOpening(openingCanvas, { iris: false }))
+            .then((player) => {
+                if (!player || !Number.isFinite(player.end) || player.end <= 0) throw new Error('Opening timeline is unavailable');
+                opening = player;
+                if (renderer !== 'pending') return;
+                renderer = 'opening';
+                root.dataset.renderer = renderer;
+                for (const beat of beats) beat.element.dataset.align = beat.liveAlign.join(' ');
+                if (live) { resize(); wake(); }
+            })
+            .catch(useFilm);
+    }
+
+    if (!heroPainted) {
+        const firstPaint = new MutationObserver(() => {
+            if (heroViewer.dataset.renderState !== 'ready') return;
+            firstPaint.disconnect();
+            // Give the new hero frame a paint before creating a second WebGL renderer.
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                heroPainted = true;
+                if (active) prepareOpening();
+            }));
+        });
+        firstPaint.observe(heroViewer, { attributes: true, attributeFilter: ['data-render-state'] });
+    }
+
+    openingCanvas.addEventListener('webglcontextlost', useFilm);
+    openingCanvas.addEventListener('openingerror', useFilm);
+
+    function applyBeatAlignments(liveMode) {
+        for (const beat of beats) {
+            const alignment = liveMode && renderer === 'opening' ? beat.liveAlign : beat.align;
+            beat.element.dataset.align = alignment.join(' ');
+        }
     }
 
     function tick(now) {
         running = 0;
+        if (renderer === 'opening') { renderOpening(); return; }
+        if (renderer !== 'film') return;
         const dt = lastTime ? Math.min(.064, (now - lastTime) / 1000) : 1 / 60;
         lastTime = now;
         target = readTarget();
@@ -420,7 +535,9 @@ function start() {
     function setMode() {
         live = !reduced.matches;
         root.classList.toggle('is-live', live);
-        root.style.setProperty('--orchard-travel', TRAVEL);
+        root.style.setProperty('--orchard-travel', travel);
+        root.dataset.renderer = renderer;
+        applyBeatAlignments(live);
         if (!live) {
             for (const beat of beats) {
                 beat.element.style.transform = '';
@@ -428,12 +545,14 @@ function start() {
                 beat.y = NaN;
                 beat.state = '';
                 delete beat.element.dataset.state;
+                beat.element.removeAttribute('data-skip-transition');
             }
             film.style.transform = '';
             return;
         }
         resize();
         target = displayed = previous = readTarget();
+        if (active) prepareOpening();
         wake();
     }
 
@@ -441,6 +560,7 @@ function start() {
         active = entry.isIntersecting;
         if (active) {
             fullLoad = true;
+            prepareOpening();
             pump();
         } else {
             // Far from the orchard: free the full-size bitmaps. Downloaded files and small frames are kept.
@@ -459,6 +579,10 @@ function start() {
 
     new ResizeObserver(() => { if (live) { resize(); wake(); } }).observe(stage);
     document.fonts?.ready.then(() => { if (live) resize(); });
+    addEventListener('scroll', () => {
+        if (active && renderer === 'pending') prepareOpening();
+        wake();
+    }, { passive: true });
     reduced.addEventListener('change', setMode);
     setMode();
     if (live) pump();
@@ -466,13 +590,16 @@ function start() {
     if (debug) {
         window.freshPomOrchard = {
             log, decodeTimes,
-            scrollFor(frame) {
+            scrollFor(time) {
+                const openingMode = renderer === 'opening';
+                const curve = openingMode ? openingAt : frameAt;
+                const length = openingMode ? travel : TRAVEL;
                 let lo = 0;
-                let hi = TRAVEL;
-                for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (frameAt(mid) < frame) lo = mid; else hi = mid; }
-                return root.getBoundingClientRect().top + scrollY + hi * vh;
+                let hi = length;
+                for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (curve(mid) < time) lo = mid; else hi = mid; }
+                return root.getBoundingClientRect().top + scrollY + hi * vh * travel / length;
             },
-            state: () => ({ target, displayed, drawn, drawnKind, loaded, cached: bitmaps.size, thumbs: thumbs.filter(Boolean).length }),
+            state: () => ({ renderer, seconds: Number(root.dataset.seconds), target, displayed, drawn, drawnKind, loaded, cached: bitmaps.size, thumbs: thumbs.filter(Boolean).length }),
         };
     }
 }

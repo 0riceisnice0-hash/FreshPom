@@ -6,21 +6,20 @@
 <meta name="robots" content="noindex">
 <title>Fresh Pom opening sketch</title>
 <link rel="icon" href="assets/favicon.png">
-<link rel="preload" href="assets/bottle.webp" as="image">
-<link rel="preload" href="assets/fruit-whole.webp" as="image">
-<link rel="preload" href="assets/fruit-open.webp" as="image">
+<link rel="preload" href="assets/intro/pomegranate.svg" as="image">
 <link rel="stylesheet" href="intro.css">
 </head>
 <body class="is-playing">
 <main>
   <section class="opening" aria-label="Fresh Pom">
     <canvas class="opening-stage" aria-hidden="true"></canvas>
+    <img class="opening-fallback" src="assets/bottle.webp" alt="A bottle of Fresh Pom">
     <h1 class="visually-hidden">Fresh Pom, fresh pomegranate juice</h1>
   </section>
   <section class="after">
     <p>Fresh pomegranate juice. 250 ml, 500 ml or 1 litre.</p>
   </section>
 </main>
-<script src="intro.js"></script>
+<script type="module" src="intro.js"></script>
 </body>
 </html>

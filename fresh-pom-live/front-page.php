@@ -40,7 +40,7 @@ $wordmark = static function (array $words, string $class = '') {
     <link rel="icon" href="<?= $asset('assets/favicon.png') ?>" type="image/png" sizes="64x64">
     <link rel="apple-touch-icon" href="<?= $asset('assets/apple-touch-icon.png') ?>">
     <link rel="preload" href="<?= $asset('assets/bricolage.woff2') ?>" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="<?= $asset('assets/bottle.webp') ?>" as="image">
+    <link rel="preload" href="<?= $asset('assets/hero/standby.webp') ?>" as="image">
     <link rel="stylesheet" href="<?= $asset('vendor/lenis/lenis.css') ?>">
     <link rel="stylesheet" href="<?= $asset('style.css') ?>">
     <link rel="stylesheet" href="<?= $asset('orchard.css') ?>">
@@ -127,7 +127,7 @@ $wordmark = static function (array $words, string $class = '') {
                     <div class="hero-bottle" data-hero-bottle>
                         <span class="bottle-shadow" aria-hidden="true"></span>
                         <div class="product-stage" data-live-product data-product-size="500" data-model="<?= $asset('assets/hero/bottle.glb') ?>">
-                            <img class="poster" data-product-poster src="<?= $asset('assets/bottle.webp') ?>" alt="A 500 ml bottle of Fresh Pom pomegranate juice" width="404" height="1200">
+                            <img class="poster" data-product-poster src="<?= $asset('assets/hero/standby.webp') ?>" alt="A 500 ml bottle of Fresh Pom pomegranate juice" width="275" height="863" fetchpriority="high">
                             <canvas aria-hidden="true"></canvas>
                             <div class="inspect">
                                 <span aria-hidden="true">Drag to turn the bottle</span>
@@ -140,7 +140,7 @@ $wordmark = static function (array $words, string $class = '') {
                     <span class="hero-fruit fruit-near" data-fruit="near"><img src="<?= $asset('assets/fruit-open.webp') ?>" width="571" height="352" alt=""></span>
                 </div>
             </div>
-            <p class="scroll-cue" data-exit="4" aria-hidden="true"><span>Scroll to the orchard</span></p>
+            <p class="scroll-cue" data-exit="4"><span>Scroll to the orchard</span> <a href="#inside">Product details</a></p>
         </section>
     </div>
 

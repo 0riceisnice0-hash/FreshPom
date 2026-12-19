@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80.32 102.5"><metadata><?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="XMP Core 6.0.0"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmpMM:DocumentID="xmp.did:cb9f5498-bb58-4572-8043-8c369e6bfb9b" xmpMM:InstanceID="xmp.iid:cb9f5498-bb58-4572-8043-8c369e6bfb9b" dcterms:provenance="https://cai-manifests.adobe.com/manifests/urn-c2pa-7d4131e9-5ccc-4ecd-87c2-8fd2a16ab1e1-adobe"> </rdf:Description></rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?></metadata>
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fffefe;
+      }
+
+      .cls-2 {
+        fill: #b41346;
+      }
+
+      .cls-3 {
+        fill: #d85c8e;
+      }
+
+      .cls-4 {
+        fill: #fefdfe;
+      }
+    </style>
+  </defs>
+  <g id="leaves">
+    <g>
+      <path class="cls-2" d="M77.46,44.88c5.87,20.82,4.04,45.66-18.26,55.03-18.83,7.6-42.37-2.36-53.44-18.7C-2.74,68.23-.46,51.67,3.86,36.88,8.38,21.21,16,4.68,32.73.75c26.22-5.76,39.26,22.84,44.68,43.93L77.46,44.88Z"/>
+      <path class="cls-3" d="M49.01,18.64c6.3,12.53,10,26.31,9.86,40.38-.03,3.36-.33,6.87-2.05,9.64-3.12,5.01-7.65,8.4-12.8,11.01-2.69,1.36-5.84,2.74-8.92,2-7.09-1.7-13.68-5.09-19.39-9.7-3.7-2.99-6.12-7.23-6.82-11.84-.45-2.95.26-5.65.79-8.46,1.94-10.26,4.93-19.98,8.98-29.61,1.04-2.48,1.92-4.85,3.55-6.92,5.22-6.65,13.79-8.42,21.06-4.13C45.61,13.17,47.51,15.64,49.01,18.64ZM26.23,56.98c-1.35-4.46-3.19-12.26-6.09-11.45-3.72,1.05-7.02,9.74-5.46,15.41,1.73,6.28,10.64,10.69,13.03,8.41C29.78,67.36,27.54,61.35,26.23,56.98ZM28.08,27.26c-.91-.44-2.24-.6-3.22.16-3.45,2.65-5.4,7.79-3.87,11.98.66,1.82,3.37,1.6,4.74.54C30.29,36.4,30.75,28.56,28.08,27.26Z"/>
+      <path class="cls-1" d="M26.23,56.98c1.31,4.37,3.55,10.38,1.48,12.37-2.39,2.28-11.3-2.13-13.03-8.41-1.56-5.67,1.74-14.36,5.46-15.41C23.04,44.72,24.88,52.52,26.23,56.98Z"/>
+      <path class="cls-4" d="M28.08,27.26c2.67,1.3,2.21,9.14-2.35,12.68-1.37,1.06-4.08,1.28-4.74-.54-1.53-4.19.42-9.33,3.87-11.98C25.84,26.66,27.17,26.82,28.08,27.26Z"/>
+    </g>
+  </g>
+</svg>

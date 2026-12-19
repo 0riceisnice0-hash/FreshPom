@@ -221,7 +221,7 @@ let vh = innerHeight;
 let heroTravel = 0;
 let heroOverlap = 0;
 let revealCentre = { x: 0, y: 0, r: 1 };
-let bottleHome = { x: 0, y: 0 };
+let bottleBounds = { left: 0, top: 0 };
 let lastY = -1;
 let lastDirectionY = 0;
 let dirty = true;
@@ -239,15 +239,12 @@ function measure() {
         heroTravel = heroRun.offsetHeight - vh;
         heroOverlap = -parseFloat(getComputedStyle(heroRun).marginBottom) - vh;
     }
-    // The bottle's resting centre, measured without its scroll transform.
-    const previous = heroBottle.style.transform;
-    heroBottle.style.transform = '';
     const bottle = heroBottle.getBoundingClientRect();
-    heroBottle.style.transform = previous;
-    bottleHome = { x: bottle.left + bottle.width / 2, y: bottle.top + bottle.height / 2 };
+    const heroBox = hero.getBoundingClientRect();
+    bottleBounds = { left: bottle.left - heroBox.left, top: bottle.top - heroBox.top };
     // The orchard window opens from the spot the bottle stood on.
-    const cx = bottleHome.x;
-    const cy = bottle.top + bottle.height * .58;
+    const cx = bottleBounds.left + bottle.width / 2;
+    const cy = bottleBounds.top + bottle.height * .58;
     revealCentre = { x: cx, y: cy, r: Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) + 40 };
 
     const transformed = document.querySelectorAll('.lines .line > span, [data-rise], [data-float], [data-mask], [data-mask] img');
@@ -317,6 +314,7 @@ function updateHero(y) {
         const e = inOut(local);
         element.style.transform = local ? `translateY(${-70 * e}px)` : '';
         element.style.opacity = local ? String(1 - e) : '';
+        if (order === 4) element.inert = local >= 1;
     }
     for (const { element, img, path } of fruits) {
         const e = inOut(range(p, .02, .9));
@@ -324,25 +322,21 @@ function updateHero(y) {
         img.style.translate = `${pointer.x * path.depth}px ${pointer.y * path.depth * .7}px`;
     }
 
-    // The bottle lifts and leaves the top of the screen before the window opens where it stood, so the hero
-    // bottle never sits inside the orchard. The film then tells the story of a new bottle being filled.
-    const lift = range(y, exitEnd * .68, exitEnd * 1.12);
-    const e = lift < .5 ? 2 * lift * lift : 1 - (-2 * lift + 2) ** 2 / 2;
-    const rise = e * (bottleHome.y + heroBottle.offsetHeight * .62);
-    heroBottle.style.transform = lift ? `translate(${e * vw * .04}px,${-rise}px) rotate(${e * 7}deg)` : '';
-    heroBottle.style.opacity = '';
-
+    heroBottle.inert = p > .015;
     if (reveal <= 0) {
         heroGround.style.maskImage = '';
+        heroBottle.style.maskImage = '';
         heroRing.style.opacity = '0';
         hero.style.visibility = '';
         hero.style.pointerEvents = '';
     } else if (reveal >= 1) {
         hero.style.visibility = 'hidden';
+        heroBottle.style.maskImage = '';
     } else {
         // Opens briskly from the bottle's spot, then eases out as it reaches the corners.
         const radius = (1 - (1 - reveal) ** 2.2) * revealCentre.r;
         heroGround.style.maskImage = `radial-gradient(circle at ${revealCentre.x}px ${revealCentre.y}px, transparent ${radius}px, #000 ${radius + 1.5}px)`;
+        heroBottle.style.maskImage = `radial-gradient(circle at ${revealCentre.x - bottleBounds.left}px ${revealCentre.y - bottleBounds.top}px, transparent ${radius}px, #000 ${radius + 1.5}px)`;
         // A thin cream rim frames the window, fading as it reaches the screen edges.
         heroRing.style.width = heroRing.style.height = `${radius * 2}px`;
         heroRing.style.transform = `translate(${revealCentre.x - radius}px,${revealCentre.y - radius}px)`;

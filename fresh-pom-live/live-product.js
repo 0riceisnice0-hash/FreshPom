@@ -37,7 +37,7 @@ function spring(state, target, rate, dt) {
 
 /* Studio: an HDR room lit by large emissive cards, prefiltered once with PMREM.
    Fixed in world space, so highlights stay put while the bottle turns. */
-function buildStudio(renderer) {
+export function buildStudio(renderer, lighting) {
     const studio = new Scene();
     const room = new SphereGeometry(30, 64, 32);
     const tint = [];
@@ -78,21 +78,17 @@ function buildStudio(renderer) {
         panel.lookAt(...target);
         studio.add(panel);
     };
-    // Key softbox, front left and high: the broad window highlight on the upper body.
-    card(4.2, 4.6, 55, '#fff6ef', -6.2, 3.4, 6.8);
-    // Key strip under it: the long crisp line down the left of the glass.
-    card(1.1, 10, 45, '#fff6ef', -6.6, 0, 6.4);
-    // Fill strip, front right: narrower and softer.
-    card(.8, 8, 30, '#fff1ec', 7.6, 1, 4.8);
-    // Overhead softbox: lifts the cap and shoulders.
-    card(7, 4, 2.6, '#fff7f2', 0, 9, 1.5, [0, 0, 0]);
-    // Rim strips behind, left and right: edge definition and light through the juice.
-    card(.6, 9, .5, '#ffe4e2', -7.2, 1.5, -5.5);
-    card(.6, 9, .5, '#ffe4e2', 7.2, 1.5, -5.5);
-    // Large warm panel directly behind: the light the juice glows with.
-    card(8, 7, 3.4, '#ffd9cf', 0, 1.5, -9);
-    // Low bounce card in front so the base and label never fall to black.
-    card(10, 2.2, .55, '#ffe9e4', 0, -2.6, 8, [0, 0, 0]);
+    const panels = lighting ?? [
+        [4.2, 4.6, 55, '#fff6ef', -6.2, 3.4, 6.8], // Key softbox
+        [1.1, 10, 45, '#fff6ef', -6.6, 0, 6.4], // Left strip
+        [.8, 8, 30, '#fff1ec', 7.6, 1, 4.8], // Right strip
+        [7, 4, 2.6, '#fff7f2', 0, 9, 1.5, [0, 0, 0]], // Overhead softbox
+        [.6, 9, .5, '#ffe4e2', -7.2, 1.5, -5.5],
+        [.6, 9, .5, '#ffe4e2', 7.2, 1.5, -5.5],
+        [8, 7, 3.4, '#ffd9cf', 0, 1.5, -9], // Warm backlight through the juice
+        [10, 2.2, .55, '#ffe9e4', 0, -2.6, 8, [0, 0, 0]], // Low bounce card
+    ];
+    for (const panel of panels) card(...panel);
 
     const pmrem = new PMREMGenerator(renderer);
     const target = pmrem.fromScene(studio, 0, .1, 100, { size: 512 });
@@ -118,7 +114,7 @@ function clearGlass(shader) {
         vec3 volumeAttenuation(`));
 }
 
-function juiceMaterial() {
+export function juiceMaterial(glow = 1, shoulderLight = 0) {
     const material = new MeshPhysicalMaterial({
         name: 'Fresh Pom juice',
         color: '#2c0308',
@@ -131,11 +127,12 @@ function juiceMaterial() {
     const sigma = new Vector3(-Math.log(attenuation.r), -Math.log(attenuation.g), -Math.log(attenuation.b));
     material.onBeforeCompile = (shader) => {
         shader.uniforms.juiceSigma = { value: sigma };
-        shader.uniforms.juiceGlow = { value: 1 };
+        shader.uniforms.juiceGlow = { value: glow };
+        shader.uniforms.juiceShoulderLight = { value: shoulderLight };
         shader.vertexShader = shader.vertexShader
-            .replace('void main() {', 'varying float juiceRadius;\nvoid main() {\njuiceRadius = length( position.xz );');
+            .replace('void main() {', 'varying float juiceRadius;\nvarying float juiceHeight;\nvoid main() {\njuiceRadius = length( position.xz );\njuiceHeight = position.y;');
         shader.fragmentShader = shader.fragmentShader
-            .replace('void main() {', 'uniform vec3 juiceSigma;\nuniform float juiceGlow;\nvarying float juiceRadius;\nvoid main() {')
+            .replace('void main() {', 'uniform vec3 juiceSigma;\nuniform float juiceGlow;\nuniform float juiceShoulderLight;\nvarying float juiceRadius;\nvarying float juiceHeight;\nvoid main() {')
             .replace('#include <opaque_fragment>', `
             #ifdef ENVMAP_TYPE_CUBE_UV
             {
@@ -146,7 +143,8 @@ function juiceMaterial() {
                 vec3 through = inverseTransformDirection( refract( -viewDir, normal, 1.0 / 1.34 ), viewMatrix );
                 vec3 behind = textureCubeUV( envMap, envMapRotation * through, 0.42 ).rgb * envMapIntensity;
                 float depth = 2.0 * juiceRadius * max( pow( facing, 0.6 ), 0.04 );
-                outgoingLight += behind * exp( -juiceSigma * depth ) * juiceGlow;
+                float shoulder = 1.0 + juiceShoulderLight * smoothstep(0.68, 2.40, juiceHeight);
+                outgoingLight += behind * exp( -juiceSigma * depth ) * juiceGlow * shoulder;
             }
             #endif
             #include <opaque_fragment>`);
@@ -154,7 +152,7 @@ function juiceMaterial() {
     return material;
 }
 
-function glassMaterial() {
+export function glassMaterial() {
     const material = new MeshPhysicalMaterial({
         name: 'Clear PET',
         color: '#ffffff',

@@ -61,12 +61,21 @@
     /* The opening frame's sky and sand, so nothing flashes before the first frame decodes. */
     background:linear-gradient(#6db6df 0 52%,#e9b98a 52% 62%,#79b9df 62% 72%,#f4d58e 72%);
 }
-.is-live .orchard-film canvas{display:block;width:100%;height:100%}
+.is-live .orchard-film canvas,.is-live .orchard-standby{position:absolute;inset:0;display:block;width:100%;height:100%}
+.is-live .orchard-standby{object-fit:cover}
+.is-live[data-renderer="film"] .opening-standby,.is-live:not([data-renderer="film"]) .film-standby{visibility:hidden}
+.is-live .orchard-film canvas{visibility:hidden}
+.is-live.has-film-frame[data-renderer="film"] .orchard-film-frames,.is-live.has-opening-frame .orchard-opening{visibility:visible}
+.has-opening-frame .orchard-standby,.has-film-frame[data-renderer="film"] .orchard-standby{visibility:hidden}
 .is-live .orchard-beats{position:absolute;inset:0;pointer-events:none}
 .is-live .beat{position:absolute;top:0;left:0;width:min(36vw,640px)}
 .is-live .beat-broad{width:min(56vw,980px)}
 .is-live .beat-wide{width:min(74vw,1180px)}
 .is-live .beat-still{display:none}
+.is-live[data-renderer="opening"] .beat{width:min(31vw,555px)}
+.is-live[data-renderer="opening"] .beat-title{font-size:clamp(43px,4.25vw,80px)}
+.is-live[data-renderer="opening"] .beat-text{font-size:clamp(20px,1.52vw,29px)}
+.is-live[data-renderer="opening"] + .facts{--after-orchard:#f6b9d5}
 
 /* Beat transitions. orchard.js sets data-state to before, on or after from the film frame; the move itself is
    timed, so a beat is never left half way through its reveal when scrolling stops. Hidden beats stay in the
@@ -80,3 +89,4 @@
 .is-live .beat-text{opacity:0;transform:translate3d(0,18px,0);transition:opacity .4s ease,transform .5s var(--ease-out,cubic-bezier(.22,.8,.26,1))}
 .is-live .beat[data-state="after"] .beat-text{transform:translate3d(0,-12px,0);transition-duration:.3s}
 .is-live .beat[data-state="on"] .beat-text{opacity:1;transform:none;transition-delay:.22s}
+.is-live .beat[data-skip-transition] .beat-word > span,.is-live .beat[data-skip-transition] .beat-text{transition:none}

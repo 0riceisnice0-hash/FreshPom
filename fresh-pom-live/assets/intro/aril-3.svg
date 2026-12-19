@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 83.77 108.73"><metadata><?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="XMP Core 6.0.0"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmpMM:DocumentID="xmp.did:cb9f5498-bb58-4572-8043-8c369e6bfb9b" xmpMM:InstanceID="xmp.iid:cb9f5498-bb58-4572-8043-8c369e6bfb9b" dcterms:provenance="https://cai-manifests.adobe.com/manifests/urn-c2pa-6bc706ac-a479-424f-88ea-42b453d28d45-adobe"> </rdf:Description></rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?></metadata>
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fffefe;
+      }
+
+      .cls-2 {
+        fill: #b41346;
+      }
+
+      .cls-3 {
+        fill: #d85c8e;
+      }
+    </style>
+  </defs>
+  <g id="leaves">
+    <g>
+      <path class="cls-2" d="M76.34,88.08c-16.02,31.49-50.11,23.33-69.34-.26-13.27-16.37-4.92-38.12,2.47-55.56,5.16-12.16,10.99-23.97,22.69-29.61C42.79-2.47,56.09.11,64.75,7.91c4.62,4.06,8.29,9.58,11.17,15.58,9.92,20.06,10.82,44.49.51,64.41L76.34,88.08Z"/>
+      <path class="cls-3" d="M44.49,66.07c1.88,2.49,2.66,5.79,1.77,8.84-1,3.44-3.64,6.35-7.09,7.78-5.2,2.16-10.94,3.17-16.56,2.73-7.77-.61-16.29-9.33-15.69-16.04.33-3.69,1.39-7.08,2.74-10.57,3.63-9.36,7.84-18.28,12.6-27.2,1.56-2.93,3.97-6.06,6.16-5.55,1.45.35,2.47,3.3,2.83,5.86l2.24,15.56c.56,3.92,2.33,7.07,4.67,10.17L44.49,66.07ZM32.63,64.64c-2.04-3.09-3.29-6.1-4.55-9.42l-2.54-6.69c-.37-.95-1.55-1.53-2.39-1.33-.58.13-1.5.44-2.11,1.19-4.26,5.37-6.92,11.75-8.18,18.49-.54,2.87.98,5.45,3.08,7.19,3.94,3.29,8.67,3.66,13.25,1.74,2.53-1.07,4.8-2.68,5.07-5.69C34.41,68.37,33.74,66.33,32.63,64.64Z"/>
+      <path class="cls-1" d="M32.63,64.64c1.11,1.69,1.78,3.73,1.63,5.48-.27,3.01-2.54,4.62-5.07,5.69-4.58,1.92-9.31,1.55-13.25-1.74-2.1-1.74-3.62-4.32-3.08-7.19,1.26-6.74,3.92-13.12,8.18-18.49.61-.75,1.53-1.06,2.11-1.19.84-.2,2.02.38,2.39,1.33l2.54,6.69C29.34,58.54,30.59,61.55,32.63,64.64Z"/>
+    </g>
+  </g>
+</svg>
