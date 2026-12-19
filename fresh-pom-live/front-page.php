@@ -36,34 +36,53 @@ $wordmark = static function (array $words, string $class = '') {
     <meta name="description" content="Fresh Pom is 100% cold-pressed pomegranate juice in 250 ml, 500 ml and 1 litre bottles. Order on Uber Eats or visit us in Kilburn, Birmingham or Southall.">
     <meta name="theme-color" content="#a90a39">
     <title>Fresh Pom · Cold-pressed pomegranate juice</title>
-    <script>
-        (() => {
-            const page = document.documentElement;
-            page.classList.add('js');
-            if (location.hash && location.hash !== '#top') return;
-            page.classList.add('startup-pending');
-            const finish = () => dispatchEvent(new Event('freshpom:startup-ready'));
-            const deadline = setTimeout(finish, 6000);
-            addEventListener('freshpom:startup-ready', () => {
-                clearTimeout(deadline);
-                page.classList.remove('startup-pending');
-            }, { once: true });
-        })();
-    </script>
+    <script>document.documentElement.classList.add('js');</script>
+    <style>
+        @font-face{font-family:Bricolage;src:url('<?= $asset('assets/bricolage.woff2') ?>') format('woff2');font-weight:200 800;font-display:swap}
+        #startup-loader[hidden]{display:none!important}
+        #startup-loader:not([hidden]){
+            position:fixed;inset:0;z-index:9999;box-sizing:border-box;display:grid;place-content:center;justify-items:center;
+            gap:22px;padding:24px;background:#fff;color:#6d0726;text-align:center;
+            font:750 clamp(16px,1.6vw,24px)/1.3 Bricolage,Arial,sans-serif;
+        }
+        #startup-loader img{display:block;width:clamp(100px,9vw,144px);height:auto}
+        #startup-loader p{margin:0}
+        #startup-loader .startup-track{display:block;width:min(240px,70vw);height:5px;border-radius:5px;overflow:hidden;background:#f4e0e6}
+        #startup-loader .startup-fill{display:block;width:100%;height:100%;border-radius:inherit;background:#a90a39;transform-origin:left;animation:startup-progress 2s linear both}
+        @keyframes startup-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+    </style>
     <link rel="icon" href="<?= $asset('assets/favicon.png') ?>" type="image/png" sizes="64x64">
     <link rel="apple-touch-icon" href="<?= $asset('assets/apple-touch-icon.png') ?>">
     <link rel="preload" href="<?= $asset('assets/bricolage.woff2') ?>" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="<?= $asset('assets/hero/standby.webp') ?>" as="image">
+    <link rel="preload" href="<?= $asset('assets/hero/bottle.glb') ?>" as="fetch" crossorigin="anonymous" fetchpriority="low">
     <link rel="stylesheet" href="<?= $asset('vendor/lenis/lenis.css') ?>">
     <link rel="stylesheet" href="<?= $asset('style.css') ?>">
     <link rel="stylesheet" href="<?= $asset('orchard.css') ?>">
     <?php if (function_exists('wp_head')) wp_head(); ?>
 </head>
 <body>
-<div class="startup-loader" data-startup-loader role="status" aria-atomic="true">
+<div id="startup-loader" data-startup-loader role="status" aria-atomic="true" hidden>
     <img src="<?= $asset('assets/label-world.webp') ?>" width="525" height="580" alt="">
     <p>loading screen cos its laggy without, will optimise</p>
+    <span class="startup-track" aria-hidden="true"><span class="startup-fill" data-startup-progress></span></span>
 </div>
+<script>
+    (() => {
+        const loader = document.getElementById('startup-loader');
+        const page = document.documentElement;
+        const finish = () => {
+            if (loader.hidden) return;
+            loader.hidden = true;
+            page.classList.remove('startup-pending');
+            dispatchEvent(new Event('freshpom:startup-ready'));
+        };
+        loader.hidden = false;
+        page.classList.add('startup-pending');
+        setTimeout(finish, 2000);
+        addEventListener('pagehide', finish, { once: true });
+    })();
+</script>
 <?php if (function_exists('wp_body_open')) wp_body_open(); ?>
 <a class="skip" href="#main">Skip to content</a>
 
@@ -326,30 +345,11 @@ $wordmark = static function (array $words, string $class = '') {
 <script>
     (() => {
         if (!document.documentElement.classList.contains('startup-pending')) return;
-        const product = document.querySelector('.hero [data-live-product]');
-        const poster = product.querySelector('[data-product-poster]');
         const background = [...document.querySelectorAll('body > :is(.skip, header, main, footer):not([inert])')];
         for (const element of background) element.inert = true;
-        const finish = () => dispatchEvent(new Event('freshpom:startup-ready'));
-        const check = () => {
-            const state = product.dataset.renderState;
-            if (state === 'ready' || (state === 'fallback' && poster.complete) || scrollY > innerHeight * .55) finish();
-        };
-        const observer = new MutationObserver(check);
-        observer.observe(product, { attributes: true, attributeFilter: ['data-render-state'] });
-        poster.addEventListener('load', check);
-        poster.addEventListener('error', check);
-        addEventListener('scroll', check, { passive: true });
-        addEventListener('pagehide', finish, { once: true });
         addEventListener('freshpom:startup-ready', () => {
             for (const element of background) element.inert = false;
-            observer.disconnect();
-            poster.removeEventListener('load', check);
-            poster.removeEventListener('error', check);
-            removeEventListener('scroll', check);
-            removeEventListener('pagehide', finish);
         }, { once: true });
-        check();
     })();
 </script>
 <script type="module" src="<?= $asset('storefront.js') ?>"></script>

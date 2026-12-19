@@ -13,6 +13,11 @@ const labelArt = { front: asset('assets/hero/label-front.webp'), back: asset('as
 const framing = { distance: 2.03, aim: .51, rise: .16, fov: 37 };
 const restYaw = -.06;
 const sizeScale = { 250: .88, 500: 1, 1000: 1.065 };
+const startupPainted = document.documentElement.classList.contains('startup-pending')
+    ? new Promise((resolve) => addEventListener('freshpom:startup-ready', () => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }, { once: true }))
+    : Promise.resolve();
 
 // Interaction feel.
 const coastTime = .34;          // seconds for spin velocity to fall by 1/e after release
@@ -619,7 +624,10 @@ function mountProduct(root) {
         visible = entry.isIntersecting;
         if (visible && !loading) {
             loading = true;
-            load();
+            startupPainted.then(() => {
+                if (visible) load();
+                else loading = false;
+            });
         } else if (visible) {
             lastTime = 0;
             wake();
